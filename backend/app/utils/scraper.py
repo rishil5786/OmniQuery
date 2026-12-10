@@ -30,7 +30,7 @@ async def scrape_url(url: str) -> ScrapedPage:
     normalized_url = validate_url(url)
     headers = {
         "User-Agent": (
-            "Mozilla/5.0 (compatible; QueryWebBot/1.0; +https://github.com/rishil5786/QueryWeb)"
+            "Mozilla/5.0 (compatible; OmniQueryBot/1.0; +https://github.com/rishil5786/OmniQuery)"
         )
     }
 

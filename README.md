@@ -1,4 +1,4 @@
-# QueryWeb
+# OmniQuery
 
 A full-stack Retrieval-Augmented Generation (RAG) web application for scraping web pages and chatting with their content using Google's Gemini API, FastAPI, NumPy vector search, and React.
 
@@ -51,6 +51,8 @@ sequenceDiagram
 ## Quick Start (Docker)
 
 ```bash
+git clone https://github.com/rishil5786/OmniQuery.git
+cd OmniQuery
 docker-compose up --build
 ```
 

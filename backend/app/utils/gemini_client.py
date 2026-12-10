@@ -40,7 +40,7 @@ def generate_answer(api_key: str, question: str, contexts: list[dict]) -> str:
     )
 
     prompt = (
-        "You are QueryWeb, a helpful assistant that answers questions strictly using "
+        "You are OmniQuery, a helpful assistant that answers questions strictly using "
         "the provided web page context. If the answer is not in the context, say so clearly.\n\n"
         f"Context:\n{formatted_context}\n\n"
         f"Question: {question}\n\n"

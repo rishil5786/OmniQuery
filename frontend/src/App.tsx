@@ -129,7 +129,7 @@ export default function App() {
     <div className="app-shell">
       <header className="header">
         <div className="brand">
-          <h1>QueryWeb</h1>
+          <h1>OmniQuery</h1>
           <p>Chat with websites and documents (PDF, DOCX, TXT, MD) using Gemini RAG</p>
         </div>
         <div className={`status-pill ${keyValidated ? "ready" : ""}`}>

@@ -1,5 +1,5 @@
-import { FormEvent, useState } from "react";
-import { askQuestion, clearSession, ingestUrl, validateKey } from "./services/api";
+import { FormEvent, useRef, useState } from "react";
+import { askQuestion, clearSession, ingestUrl, uploadDocument, validateKey } from "./services/api";
 import type { ChatMessage, IngestedPage } from "./types";
 import "./App.css";
 
@@ -9,9 +9,12 @@ export default function App() {
   const [validating, setValidating] = useState(false);
 
   const [urlInput, setUrlInput] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [ingesting, setIngesting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [pages, setPages] = useState<IngestedPage[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
@@ -51,6 +54,29 @@ export default function App() {
       setError(err instanceof Error ? err.message : "Failed to ingest URL.");
     } finally {
       setIngesting(false);
+    }
+  }
+
+  async function handleUpload(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedFile || !keyValidated) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const result = await uploadDocument(selectedFile, apiKey.trim(), sessionId);
+      setSessionId(result.session_id);
+      setPages((prev) => [
+        ...prev,
+        { url: result.url, title: result.title, chunksAdded: result.chunks_added },
+      ]);
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload document.");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -104,7 +130,7 @@ export default function App() {
       <header className="header">
         <div className="brand">
           <h1>QueryWeb</h1>
-          <p>Scrape any web page and chat with its content using Gemini RAG</p>
+          <p>Chat with websites and documents (PDF, DOCX, TXT, MD) using Gemini RAG</p>
         </div>
         <div className={`status-pill ${keyValidated ? "ready" : ""}`}>
           {keyValidated ? "Gemini Key Ready" : "API Key Required"}
@@ -135,25 +161,44 @@ export default function App() {
           </section>
 
           <section className="card">
-            <h2 className="section-title">2. Index a Web Page</h2>
+            <h2 className="section-title">2. Add Website or Document</h2>
             <form className="row" onSubmit={handleIngest}>
               <input
                 type="url"
                 placeholder="https://example.com/article"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                disabled={!keyValidated || ingesting}
+                disabled={!keyValidated || ingesting || uploading}
               />
-              <button type="submit" disabled={!keyValidated || ingesting || !urlInput.trim()}>
+              <button
+                type="submit"
+                disabled={!keyValidated || ingesting || uploading || !urlInput.trim()}
+              >
                 {ingesting ? "Indexing..." : "Add URL"}
               </button>
             </form>
+            <form className="row" style={{ marginTop: 10 }} onSubmit={handleUpload}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.txt,.md"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                disabled={!keyValidated || ingesting || uploading}
+              />
+              <button
+                type="submit"
+                disabled={!keyValidated || ingesting || uploading || !selectedFile}
+              >
+                {uploading ? "Uploading..." : "Upload Doc"}
+              </button>
+            </form>
+            <p className="hint">Supports URLs and .pdf, .docx, .txt, .md files.</p>
           </section>
 
           <section className="card">
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               <h2 className="section-title" style={{ margin: 0 }}>
-                Indexed Pages ({pages.length})
+                Indexed Sources ({pages.length})
               </h2>
               <button
                 type="button"
@@ -165,15 +210,19 @@ export default function App() {
               </button>
             </div>
             {pages.length === 0 ? (
-              <p className="hint">No pages indexed in this session yet.</p>
+              <p className="hint">No URLs or documents indexed in this session yet.</p>
             ) : (
               <ul className="page-list" style={{ marginTop: 12 }}>
                 {pages.map((page, index) => (
                   <li className="page-item" key={`${page.url}-${index}`}>
                     <div><strong>{page.title}</strong></div>
-                    <a href={page.url} target="_blank" rel="noreferrer">
-                      {page.url}
-                    </a>
+                    {page.url.startsWith("http") ? (
+                      <a href={page.url} target="_blank" rel="noreferrer">
+                        {page.url}
+                      </a>
+                    ) : (
+                      <div className="hint" style={{ marginTop: 2 }}>{page.url}</div>
+                    )}
                     <div className="hint">{page.chunksAdded} chunks indexed</div>
                   </li>
                 ))}
@@ -186,7 +235,7 @@ export default function App() {
           <div className="messages">
             {messages.length === 0 ? (
               <div className="empty-state">
-                Verify your Gemini API key, add one or more URLs on the left, and ask any question about their content.
+                Verify your Gemini API key, add URLs or upload documents on the left, and ask any question about their content.
               </div>
             ) : (
               messages.map((msg) => (
@@ -215,8 +264,8 @@ export default function App() {
               type="text"
               placeholder={
                 pages.length > 0
-                  ? "Ask a question about the indexed web pages..."
-                  : "Index at least one URL to start chatting..."
+                  ? "Ask a question about your indexed URLs and documents..."
+                  : "Add a URL or upload a document to start chatting..."
               }
               value={question}
               onChange={(e) => setQuestion(e.target.value)}

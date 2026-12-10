@@ -90,6 +90,7 @@ Open `http://localhost:5173` in your browser.
 | --- | --- | --- |
 | `POST` | `/api/validate-key` | Validate a Gemini API key |
 | `POST` | `/api/ingest` | Scrape, chunk, embed, and index a URL |
-| `POST` | `/api/ask` | Ask a question against indexed URLs |
+| `POST` | `/api/upload` | Parse, chunk, embed, and index a document (`.pdf`, `.docx`, `.txt`, `.md`) |
+| `POST` | `/api/ask` | Ask a question against indexed URLs and documents |
 | `DELETE` | `/api/clear` | Delete a session's vector store |
 | `GET` | `/health` | Backend health check |

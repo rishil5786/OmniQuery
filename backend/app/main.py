@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import ask, clear, ingest, validate
+from app.api import ask, clear, ingest, upload, validate
 
 app = FastAPI(title="QueryWeb Backend", version="1.0.0")
 
@@ -18,6 +18,7 @@ app.add_middleware(
 
 app.include_router(validate.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
+app.include_router(upload.router, prefix="/api")
 app.include_router(ask.router, prefix="/api")
 app.include_router(clear.router, prefix="/api")
 

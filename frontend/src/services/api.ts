@@ -41,6 +41,35 @@ export function ingestUrl(
   });
 }
 
+export async function uploadDocument(
+  file: File,
+  apiKey: string,
+  sessionId: string | null,
+): Promise<{
+  session_id: string;
+  url: string;
+  title: string;
+  chunks_added: number;
+  total_chunks: number;
+}> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", apiKey);
+  if (sessionId) {
+    form.append("session_id", sessionId);
+  }
+
+  const response = await fetch("/api/upload", {
+    method: "POST",
+    body: form,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || `Upload failed (${response.status})`);
+  }
+  return data;
+}
+
 export function askQuestion(
   sessionId: string,
   question: string,

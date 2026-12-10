@@ -1,20 +1,68 @@
 # OmniQuery
 
-A full-stack Retrieval-Augmented Generation (RAG) web application for scraping web pages and chatting with their content using Google's Gemini API, FastAPI, NumPy vector search, and React.
+**Chat with any website or document in one unified, privacy-first RAG workspace.**
+
+OmniQuery is a full-stack Retrieval-Augmented Generation (RAG) application built with **FastAPI**, **React + TypeScript**, **NumPy vector search**, and **Google's Gemini API**. Add web page URLs, upload documents (`.pdf`, `.docx`, `.txt`, `.md`), or mix both in the same session to get grounded answers with source citations.
+
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-4285F4?style=flat&logo=google&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+
+---
 
 ## Features
 
-- **Private by Design**: Your Gemini API key stays in browser memory and is sent per-request without persistent server storage.
-- **Multi-URL Session Indexing**: Add one or more web pages to an isolated session and query across all of them.
-- **Clean Web Extraction**: Strips scripts, styles, navigation, and boilerplate HTML to extract readable page text.
-- **Grounded Answers with Sources**: Returns answers alongside the source page titles, URLs, and cosine similarity scores.
-- **Containerized**: Ready to run with Docker and Docker Compose.
+- **Unified Multi-Source RAG**: Index live web pages (`http://` / `https://`) and local documents (`.pdf`, `.docx`, `.txt`, `.md`) into the same session and query across all of them.
+- **Private by Design**: Your Gemini API key stays in browser memory only and is never persisted to disk on the server.
+- **Session Isolation**: Each session maintains its own isolated vector store (`chunks.json` + `embeddings.npy`) that can be reset anytime.
+- **Grounded Answers with Citations**: Every response includes the matching source titles, URLs/document names, and cosine similarity scores.
+- **Clean Extraction & Chunking**: Strips scripts, styles, and navigation boilerplate from HTML pages and splits text into overlapping word-boundary chunks.
+- **One-Command Docker Setup**: Production-ready Dockerfiles for both backend and frontend (`nginx` reverse proxy).
+
+---
 
 ## Architecture
 
-- **Frontend**: React 19, TypeScript, Vite, Vanilla CSS (`nginx` in Docker)
-- **Backend**: FastAPI, `httpx`, `beautifulsoup4`, `numpy`, `google-genai`
-- **Infrastructure**: Docker & Docker Compose
+### System Diagram
+
+```mermaid
+graph TD
+    User([User])
+    subgraph "Frontend (React + TypeScript + Vite)"
+        UI[Browser UI]
+        Mem[In-Memory API Key & Session State]
+    end
+    subgraph "Backend (FastAPI)"
+        API[REST API /api/*]
+        subgraph "Ingestion Pipeline"
+            Scraper[Web Scraper - httpx + BeautifulSoup]
+            Parser[Doc Parser - PDF / DOCX / TXT / MD]
+            Chunker[Text Chunker]
+        end
+        subgraph "Session Vector Store"
+            Vec[(NumPy Embeddings .npy)]
+            Meta[(Chunks Metadata .json)]
+        end
+        Gemini[Google Gemini API]
+    end
+
+    User <--> UI
+    UI <--> Mem
+    Mem <--> API
+    API --> Scraper
+    API --> Parser
+    Scraper --> Chunker
+    Parser --> Chunker
+    Chunker --> Gemini
+    Gemini --> Vec
+    Gemini --> Meta
+    API --> Vec
+    Vec --> Meta
+    Meta --> Gemini
+    Gemini --> API
+```
 
 ### RAG Workflow
 
@@ -26,29 +74,39 @@ sequenceDiagram
     participant Store as Session Vector Store
     participant Gemini
 
-    Note over User, Gemini: Web Page Ingestion
-    User->>Frontend: Enter URL
-    Frontend->>Backend: POST /api/ingest
-    Backend->>Backend: Scrape & Clean HTML + Chunk Text
-    Backend->>Gemini: Generate Embeddings
+    Note over User, Gemini: 1. Source Ingestion (URL or Document)
+    User->>Frontend: Add URL or Upload File (.pdf, .docx, .txt, .md)
+    Frontend->>Backend: POST /api/ingest or POST /api/upload
+    Backend->>Backend: Extract Text & Split into Overlapping Chunks
+    Backend->>Gemini: Embed Chunks (gemini-embedding-001)
     Gemini-->>Backend: Vector Embeddings
     Backend->>Store: Save Chunks & NumPy Vectors
     Backend-->>Frontend: Indexed Summary (200 OK)
 
-    Note over User, Gemini: Retrieval-Augmented Generation
+    Note over User, Gemini: 2. Retrieval-Augmented Generation
     User->>Frontend: Ask Question
     Frontend->>Backend: POST /api/ask
     Backend->>Gemini: Embed Question
     Gemini-->>Backend: Query Vector
-    Backend->>Store: Cosine Similarity Search
-    Store-->>Backend: Top-K Context Chunks
-    Backend->>Gemini: Context + Question
+    Backend->>Store: Cosine Similarity Search (Top-K)
+    Store-->>Backend: Relevant Context Chunks
+    Backend->>Gemini: Context + Question (gemini-2.5-flash)
     Gemini-->>Backend: Grounded Answer
-    Backend-->>Frontend: Answer + Sources
+    Backend-->>Frontend: Answer + Source Citations
     Frontend-->>User: Display Response
 ```
 
-## Quick Start (Docker)
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Docker & Docker Compose** *(for containerized run)*, **or**
+- **Python 3.11+** and **Node.js 18+** *(for local development)*
+- A **Google Gemini API Key**
+
+### Option 1: Quick Start with Docker
 
 ```bash
 git clone https://github.com/rishil5786/OmniQuery.git
@@ -56,27 +114,27 @@ cd OmniQuery
 docker-compose up --build
 ```
 
-- **Frontend**: `http://localhost:5173`
+- **App UI**: `http://localhost:5173`
 - **Backend API**: `http://localhost:8000`
-- **Interactive API Docs**: `http://localhost:8000/docs`
+- **Swagger API Docs**: `http://localhost:8000/docs`
 
-## Manual Development Setup
+### Option 2: Manual Development Setup
 
-### Backend (Python 3.11+)
+#### 1. Start the Backend
 
 ```bash
 cd backend
 python -m venv venv
-# Linux/macOS:
+# Linux / macOS:
 source venv/bin/activate
 # Windows (PowerShell):
 # venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend (Node.js 18+)
+#### 2. Start the Frontend
 
 ```bash
 cd frontend
@@ -84,15 +142,54 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173` in your browser. Vite automatically proxies `/api/*` requests to `http://localhost:8000`.
 
-## API Endpoints
+---
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `POST` | `/api/validate-key` | Validate a Gemini API key |
-| `POST` | `/api/ingest` | Scrape, chunk, embed, and index a URL |
-| `POST` | `/api/upload` | Parse, chunk, embed, and index a document (`.pdf`, `.docx`, `.txt`, `.md`) |
-| `POST` | `/api/ask` | Ask a question against indexed URLs and documents |
-| `DELETE` | `/api/clear` | Delete a session's vector store |
-| `GET` | `/health` | Backend health check |
+## API Reference
+
+| Method | Endpoint | Input | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/validate-key` | JSON `{ api_key }` | Verify a Gemini API key |
+| `POST` | `/api/ingest` | JSON `{ url, api_key, session_id? }` | Scrape, chunk, embed, and index a web page |
+| `POST` | `/api/upload` | Multipart `file`, `api_key`, `session_id?` | Parse, chunk, embed, and index a document |
+| `POST` | `/api/ask` | JSON `{ session_id, question, api_key }` | Retrieve top-K chunks and generate an answer |
+| `DELETE` | `/api/clear` | Query `?session_id=...` | Delete all indexed data for a session |
+| `GET` | `/health` | — | Health check endpoint |
+
+---
+
+## Project Structure
+
+```text
+OmniQuery/
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── validate.py      # Gemini API key validation
+│   │   │   ├── ingest.py        # Web URL ingestion endpoint
+│   │   │   ├── upload.py        # Document upload endpoint
+│   │   │   ├── ask.py           # RAG retrieval + generation endpoint
+│   │   │   └── clear.py         # Session reset endpoint
+│   │   ├── utils/
+│   │   │   ├── scraper.py       # httpx + BeautifulSoup HTML extractor
+│   │   │   ├── doc_parser.py    # PDF, DOCX, TXT, MD text extractor
+│   │   │   ├── chunker.py       # Overlapping text chunker
+│   │   │   ├── gemini_client.py # Gemini embedding & generation wrapper
+│   │   │   └── vector_store.py  # Session-isolated NumPy cosine store
+│   │   ├── config.py            # Model names, chunk sizes, timeouts
+│   │   └── main.py              # FastAPI app & CORS configuration
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── services/api.ts      # Typed backend API client
+│   │   ├── types/index.ts       # TypeScript interfaces
+│   │   ├── App.tsx              # Main UI (API key, sources, chat)
+│   │   └── App.css              # Dark glassmorphism styles
+│   ├── Dockerfile
+│   ├── nginx.conf               # Reverse proxy for /api/ in Docker
+│   └── package.json
+├── docker-compose.yml
+└── README.md
+```

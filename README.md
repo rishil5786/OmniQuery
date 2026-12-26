@@ -12,6 +12,15 @@ OmniQuery is a full-stack Retrieval-Augmented Generation (RAG) application built
 
 ---
 
+## Key Results & Resume Highlights
+
+- **6-Endpoint FastAPI RAG Backend + React 19 TypeScript SPA**: Built end-to-end ingestion, session-isolated vector storage, and grounded Q&A across `POST /api/validate-key`, `POST /api/ingest`, `POST /api/upload`, `POST /api/ask`, `DELETE /api/clear`, and `GET /health`.
+- **Unified Multi-Source Ingestion**: Combines live HTML web scraping (`httpx` + `BeautifulSoup`, stripping boilerplate tags) and **4 document formats** (`.pdf`, `.docx`, `.txt`, `.md`) into a single queryable session store.
+- **Tuned Retrieval & Grounded Citations**: Uses `gemini-embedding-001` (batched at **50 texts/call**), `1,000`-character overlapping chunks (`200`-char overlap), **NumPy `float32` cosine similarity** (`Top-4` retrieval), and `gemini-2.5-flash` generation returning source URLs/filenames, `220`-char snippets, and **4-decimal** similarity scores.
+- **Containerized Deployment**: Packaged with **Docker Compose** (FastAPI on port `8000`, Nginx-served React frontend on port `5173`) with browser-memory-only API key handling.
+
+---
+
 ## Features
 
 - **Unified Multi-Source RAG**: Index live web pages (`http://` / `https://`) and local documents (`.pdf`, `.docx`, `.txt`, `.md`) into the same session and query across all of them.
@@ -156,6 +165,12 @@ Open `http://localhost:5173` in your browser. Vite automatically proxies `/api/*
 | `POST` | `/api/ask` | JSON `{ session_id, question, api_key }` | Retrieve top-K chunks and generate an answer |
 | `DELETE` | `/api/clear` | Query `?session_id=...` | Delete all indexed data for a session |
 | `GET` | `/health` | — | Health check endpoint |
+
+### Configuration & Operational Notes
+
+- **Default RAG Parameters** (`backend/app/config.py`): `CHUNK_SIZE = 1000` characters, `CHUNK_OVERLAP = 200` characters, `TOP_K_RESULTS = 4`, `REQUEST_TIMEOUT_SECONDS = 15.0`, embedding batch size = `50`.
+- **Session Persistence**: Vector stores (`backend/app/vectorstore/<session_id>/`) persist on disk until `DELETE /api/clear` is called.
+- **Testing Status**: No automated test suite or CI workflow is currently included.
 
 ---
 
